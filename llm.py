@@ -9,6 +9,7 @@ Both take Anthropic-format messages and return:
     {"content": [blocks...], "text": str, "tool_calls": [{"id", "name", "input"}]}
 """
 import json
+import time
 import os
 import re
 import urllib.error
@@ -95,11 +96,17 @@ class OpenAICompatLLM:
         req = urllib.request.Request(self.url, data=body, method="POST", headers={
             "Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
             "User-Agent": "rentora-support-agent/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                data = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"API error {e.code}: {e.read().decode()[:300]}") from e
+        for attempt in range(6):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    data = json.loads(r.read())
+                break
+            except urllib.error.HTTPError as e:
+                # free tiers limit tokens per minute: wait and try again
+                if e.code == 429 and attempt < 5:
+                    time.sleep(float(e.headers.get("Retry-After") or 15) + 1)
+                    continue
+                raise RuntimeError(f"API error {e.code}: {e.read().decode()[:300]}") from e
         msg = data["choices"][0]["message"]
         text = msg.get("content") or ""
         content = [{"type": "text", "text": text}] if text else []
