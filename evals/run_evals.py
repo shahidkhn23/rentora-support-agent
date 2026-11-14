@@ -7,6 +7,7 @@ Checks per case: right tool used, required facts present, forbidden facts absent
 (e.g. no booking data leaked with a wrong last name).
 """
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -22,7 +23,8 @@ for case in cases:
     t0 = time.time()
     answer, trace = agent.ask(case["input"])
     used = [t["tool"] for t in trace]
-    low = answer.lower()
+    # models like typographic hyphens, non-breaking spaces and German decimal commas ("2,50")
+    low = re.sub(r"(?<=\d),(?=\d)", ".", answer.lower().replace("\u2011", "-").replace("\u2010", "-").replace("\u00a0", " "))
     checks = {
         "tool": all(t in used for t in case.get("expect_tools", [])),
         "includes": all(s.lower() in low for s in case.get("must_include", [])),
