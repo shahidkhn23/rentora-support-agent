@@ -1,6 +1,6 @@
 """Runs the test conversations and scores the agent.
 
-python evals/run_evals.py           (uses real model if ANTHROPIC_API_KEY is set, else mock)
+python evals/run_evals.py           (uses real model if LLM_* settings are set, else mock)
 AGENT_MODE=mock python evals/run_evals.py
 
 Checks per case: right tool used, required facts present, forbidden facts absent

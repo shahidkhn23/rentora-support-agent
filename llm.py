@@ -1,11 +1,11 @@
 """LLM backends.
 
-AnthropicLLM  - real model via the Claude Messages API (stdlib urllib, no SDK needed)
-OpenAICompatLLM - any OpenAI-compatible API. Default: Groq, which has a free tier (no card)
-MockLLM       - offline rule-based planner with the same interface, so the demo,
-                tests and evals run without an API key.
+ChatAPILLM - any chat-completions compatible API (stdlib urllib, no SDK needed).
+             Configure with LLM_API_KEY, LLM_BASE_URL and LLM_MODEL.
+MockLLM    - offline rule-based planner with the same interface, so the demo,
+             tests and evals run without an API key.
 
-Both take Anthropic-format messages and return:
+Both take tool-use style messages and return:
     {"content": [blocks...], "text": str, "tool_calls": [{"id", "name", "input"}]}
 """
 import json
@@ -17,53 +17,17 @@ import urllib.request
 import uuid
 
 
-class AnthropicLLM:
-    URL = "https://api.anthropic.com/v1/messages"
-
-    def __init__(self, api_key, model=None):
-        self.api_key = api_key
-        self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
-
-    def complete(self, system, messages, tools):
-        body = json.dumps({
-            "model": self.model,
-            "max_tokens": 1024,
-            "system": system,
-            "messages": messages,
-            "tools": tools,
-        }).encode()
-        req = urllib.request.Request(self.URL, data=body, method="POST", headers={
-            "x-api-key": self.api_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        })
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                data = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"API error {e.code}: {e.read().decode()[:300]}") from e
-        content = data["content"]
-        return {
-            "content": content,
-            "text": "".join(b["text"] for b in content if b["type"] == "text"),
-            "tool_calls": [
-                {"id": b["id"], "name": b["name"], "input": b["input"]}
-                for b in content if b["type"] == "tool_use"
-            ],
-        }
-
-
-class OpenAICompatLLM:
-    """Talks to OpenAI-style chat APIs (Groq, OpenAI, local Ollama) and converts
-    to/from the Anthropic-style messages the agent uses internally."""
+class ChatAPILLM:
+    """Talks to chat-completions style APIs (hosted or local) and converts
+    to/from the tool-use style messages the agent uses internally."""
 
     def __init__(self, api_key, base_url=None, model=None):
         self.api_key = api_key
-        self.url = (base_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")).rstrip("/") + "/chat/completions"
-        self.model = model or os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
+        self.url = (base_url or os.environ["LLM_BASE_URL"]).rstrip("/") + "/chat/completions"
+        self.model = model or os.environ["LLM_MODEL"]
 
     @staticmethod
-    def _to_openai(system, messages):
+    def _to_chat_format(system, messages):
         out = [{"role": "system", "content": system}]
         for m in messages:
             c = m["content"]
@@ -89,7 +53,7 @@ class OpenAICompatLLM:
             "model": self.model,
             "max_tokens": 1024,
             "temperature": 0.2,
-            "messages": self._to_openai(system, messages),
+            "messages": self._to_chat_format(system, messages),
             "tools": [{"type": "function", "function": {"name": t["name"], "description": t["description"],
                                                          "parameters": t["input_schema"]}} for t in tools],
         }).encode()
@@ -228,14 +192,10 @@ class MockLLM:
 
 
 def get_llm():
-    """Picks the backend: AGENT_MODE=mock forces offline mode. Otherwise the first key found wins:
-    GROQ_API_KEY (free tier) -> LLM_API_KEY (any OpenAI-compatible API) -> ANTHROPIC_API_KEY -> offline mock."""
+    """Picks the backend: AGENT_MODE=mock forces offline mode. With LLM_API_KEY, LLM_BASE_URL and
+    LLM_MODEL all set, a real model is used (any chat-completions compatible API). Otherwise: offline mock."""
     if os.getenv("AGENT_MODE", "").lower() == "mock":
         return MockLLM()
-    if os.getenv("GROQ_API_KEY"):
-        return OpenAICompatLLM(os.environ["GROQ_API_KEY"])
-    if os.getenv("LLM_API_KEY"):
-        return OpenAICompatLLM(os.environ["LLM_API_KEY"])
-    if os.getenv("ANTHROPIC_API_KEY"):
-        return AnthropicLLM(os.environ["ANTHROPIC_API_KEY"])
+    if all(os.getenv(n) for n in ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL")):
+        return ChatAPILLM(os.environ["LLM_API_KEY"])
     return MockLLM()

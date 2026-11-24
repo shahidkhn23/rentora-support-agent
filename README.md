@@ -24,7 +24,7 @@ Built with plain Python (no frameworks, no dependencies) to show I understand wh
 ## Architecture
 
 ```
-User ──► Agent loop (agent.py) ──► LLM (Claude API or offline mock)
+User ──► Agent loop (agent.py) ──► LLM (any chat API or offline mock)
               │      ▲                    │ decides which tool to call
               ▼      │                    ▼
            Tools (tools.py): search_policies · find_available_cars · get_booking · create_handoff
@@ -60,8 +60,8 @@ AGENT_MODE=mock python evals/run_evals.py
 | Backend | Score | What it tells you |
 |---|---|---|
 | `MockLLM` (offline planner) | 20/20 | The tools, the guardrails and the eval harness work. Says nothing about a language model. |
-| Groq `openai/gpt-oss-120b`, first live run (14 Nov 2026) | 15/20 | See below |
-| Groq `openai/gpt-oss-120b`, after fixes (14 Nov 2026) | 19/20 | One open issue |
+| Open-weight 120B model via a chat API, first live run (14 Nov 2026) | 15/20 | See below |
+| Same model, after fixes (14 Nov 2026) | 19/20 | One open issue |
 
 What the first live run found, and what I did:
 
@@ -83,18 +83,14 @@ python agent.py                     # CLI chat
 python server.py                    # web chat with tool trace → http://localhost:8000
 python -m unittest discover tests   # unit tests
 
-# with a real model, free: Groq (no credit card, key at console.groq.com)
-export GROQ_API_KEY=gsk_...
-export LLM_MODEL=openai/gpt-oss-120b      # optional, any Groq model with tool calling
-python server.py
-
-# or with Claude
-export ANTHROPIC_API_KEY=sk-ant-...
+# with a real model: any chat-completions compatible API (hosted or local)
+export LLM_API_KEY=...
+export LLM_BASE_URL=https://<host>/v1
+export LLM_MODEL=<model with tool calling>
 python server.py
 ```
 
-On Windows (PowerShell) use `$env:GROQ_API_KEY="gsk_..."` instead of `export`.
-Any OpenAI-compatible API works too (e.g. a local Ollama): set `LLM_API_KEY` and `LLM_BASE_URL`.
+On Windows (PowerShell) use `$env:LLM_API_KEY="..."` instead of `export`.
 
 Without an API key it runs on `MockLLM`, a rule-based planner with the same interface, so anyone can try it in 10 seconds.
 
