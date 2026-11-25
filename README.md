@@ -101,3 +101,7 @@ Without an API key it runs on `MockLLM`, a rule-based planner with the same inte
 - Track answer quality from real conversations (thumbs up/down in the UI)
 
 All company data is fictional.
+
+## License
+
+All rights reserved. The code is public so it can be read and evaluated, but it may not be copied, modified or used commercially without permission. See [LICENSE](LICENSE).
