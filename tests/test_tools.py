@@ -28,11 +28,11 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(tools.search_policies(question)["results"][0]["title"], section)
 
     def test_availability_excludes_booked_car(self):
-        r = tools.find_available_cars("Munich", "2026-12-04", "2026-12-06", "SUV")
+        r = tools.find_available_cars("Munich", "2027-12-04", "2027-12-06", "SUV")
         self.assertNotIn("MUC-03", [c["car_id"] for c in r["available"]])
 
     def test_availability_rejects_bad_dates(self):
-        self.assertIn("error", tools.find_available_cars("Munich", "2026-12-06", "2026-12-01"))
+        self.assertIn("error", tools.find_available_cars("Munich", "2027-12-06", "2027-12-01"))
         self.assertIn("error", tools.find_available_cars("Munich", "12/01/2026", "12/05/2026"))
 
     def test_booking_requires_matching_last_name(self):
