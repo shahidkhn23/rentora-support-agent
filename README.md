@@ -4,7 +4,7 @@
 
 A support chatbot for a made-up German car rental company. It answers in German or English, looks up real data with tools instead of guessing, only shows booking details after an identity check, and passes tricky cases to a human by creating a ticket.
 
-I wrote it in plain Python, no frameworks and no dependencies, because I wanted to understand what the agent frameworks actually do.
+It runs on plain Python with no agent framework and no dependencies, so every step stays visible: which tool the model picks, what the tool returns and where the guardrails apply.
 
 ![Demo: web chat with live tool trace](docs/demo.gif)
 
